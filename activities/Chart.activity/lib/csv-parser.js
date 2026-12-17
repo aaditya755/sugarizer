@@ -39,10 +39,43 @@ const CSVParser = {
 		});
 	},
 
+	// Split the header line, keeping a delimiter that is inside quotes
+	_splitHeader: function (line, delimiter) {
+		const headers = [];
+		let value = "";
+		let inQuotes = false;
+		for (let i = 0; i < line.length; i++) {
+			const char = line[i];
+			if (char === '"') {
+				if (inQuotes && line[i + 1] === '"') {
+					value += '"';
+					i++;
+				} else {
+					inQuotes = !inQuotes;
+				}
+			} else if (char === delimiter && !inQuotes) {
+				headers.push(value.trim());
+				value = "";
+			} else {
+				value += char;
+			}
+		}
+		headers.push(value.trim());
+		return headers;
+	},
+
+	_escapeField: function (value, delimiter) {
+		if (typeof value !== "string") return value;
+		if (value.includes(delimiter) || value.includes('"') || /[\r\n]/.test(value)) {
+			return `"${value.replace(/"/g, '""')}"`;
+		}
+		return value;
+	},
+
 	_convertToJSON: function (lines, delimiter) {
 		const data = [];
 
-		const headers = lines[0].split(delimiter).map((header) => header.replace(/"/g, "").trim());
+		const headers = this._splitHeader(lines[0], delimiter);
 		this._uniquify(headers)
 		let multilineField = false;
 		let value = "";
@@ -118,14 +151,12 @@ const CSVParser = {
 		
 		this._uniquify(headers);
 
-		let csvContent = headers.join(delimiter) +"\n";
+		let csvContent = headers.map((header) => this._escapeField(header, delimiter)).join(delimiter) + "\n";
 		let keys = headers;
 		jsonObj.forEach((obj) => {
 			let row = [];
 			keys.forEach(key => {
-				let value = obj[key];
-				if (typeof value === "string" && value.includes(delimiter)) value = `"${value}"`;	
-				row.push(value);
+				row.push(this._escapeField(obj[key], delimiter));
 			});
 			csvContent += row.join(delimiter) + "\n";
 		})
