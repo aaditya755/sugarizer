@@ -415,7 +415,7 @@ const app = new Vue({
 			this.pref.labels[axis] = !key.startsWith("__") ? key : "";
 			this.jsonData.data.forEach((obj, i) => {
 				let value = obj[key];
-				if (axis === "y" && value !== undefined) value = value.replace(/,/g, "");
+				if (axis === "y" && value !== undefined) value = this.normalizeNumber(value);
 				if (!this.tabularData[i]) {
 					this.tabularData.push({
 						x: "", y: "",
@@ -423,6 +423,14 @@ const app = new Vue({
 				}
 				this.tabularData[i][axis] = value;
 			});
+		},
+		normalizeNumber(value) {
+			const trimmed = value.trim();
+			// "1,500" or "12,000.5": commas group thousands
+			if (/^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(trimmed)) return trimmed.replace(/,/g, "");
+			// "3,5": a decimal comma, as written in many languages
+			if (/^[-+]?\d*,\d+$/.test(trimmed)) return trimmed.replace(",", ".");
+			return value;
 		},
 		handleColSwap(a, b) {
 			this.executeAndSendAction(Action_Types.SWAP_COLUMN, {
